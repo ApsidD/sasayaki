@@ -40,7 +40,7 @@ class HistoryRepositoryTest {
 
     private val now = Instant.parse("2026-10-24T12:00:00Z")
     private val clock = Clock.fixed(now, ZoneOffset.UTC)
-    private val preferences = MutableStateFlow(UserPreferences())
+    private val preferences = MutableStateFlow(UserPreferences(historyEnabled = true))
     private val profile = Profile(id = 1, name = "Chat")
     private lateinit var database: SasayakiDatabase
     private lateinit var audioDirectory: File
