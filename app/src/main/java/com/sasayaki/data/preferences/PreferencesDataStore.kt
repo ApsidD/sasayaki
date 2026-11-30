@@ -86,7 +86,7 @@ class PreferencesDataStore @Inject constructor(
                 silenceThresholdMs = prefs[Keys.SILENCE_THRESHOLD_MS] ?: 2000L,
                 preferredLanguages = parsePreferredLanguages(prefs),
                 activeLanguage = resolveActiveLanguage(prefs),
-                historyEnabled = prefs[Keys.HISTORY_ENABLED] ?: true,
+                historyEnabled = prefs[Keys.HISTORY_ENABLED] ?: false,
                 keepStatsWithoutHistory = prefs[Keys.KEEP_STATS_WITHOUT_HISTORY] ?: false,
                 historyRetentionLimit = (prefs[Keys.HISTORY_RETENTION_LIMIT] ?: 50).coerceIn(1, 5000),
                 startOnBoot = prefs[Keys.START_ON_BOOT] ?: true,
