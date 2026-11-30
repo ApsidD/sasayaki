@@ -43,7 +43,9 @@ import kotlinx.coroutines.launch
 /**
  * BubbleOverlay owns the overlay windows: the bubble itself, the drag-to-remove target shown while
  * dragging, and the profile menu. The bubble docks to the nearest screen edge, anchored
- * by gravity on that side so it grows away from the edge as it expands.
+ * by gravity on that side so it grows away from the edge as it expands. Dragged past an edge
+ * it is stashed instead: only a sliver stays on screen, in every app, until it is tapped or
+ * pulled back out.
  */
 class BubbleOverlay(
     private val context: Context,
@@ -70,6 +72,7 @@ class BubbleOverlay(
     private var side by mutableStateOf(if (positions.getBoolean(KEY_START_SIDE, false)) Side.START else Side.END)
     private var bubbleRoot: DraggableOverlayLayout? = null
     private var bubbleShown = false
+    private var stashed = positions.getBoolean(KEY_STASHED, false)
     private val bubbleParams = overlayParams().apply {
         width = windowWidthPx(BubbleMode.IDLE)
         height = windowHeightPx(BubbleMode.IDLE)
@@ -89,7 +92,14 @@ class BubbleOverlay(
 
     // A tap on the bubble that closes the profile menu must not also start a recording.
     private val bubbleActions = BubbleActions(
-        onStart = { if (SystemClock.uptimeMillis() - menuClosedByOutsideTapAt > OUTSIDE_TAP_GRACE_MS) actions.onStart() },
+        onStart = {
+            when {
+                // A tap on the stashed sliver brings the bubble back; it must not start recording.
+                stashed -> unstash()
+
+                SystemClock.uptimeMillis() - menuClosedByOutsideTapAt > OUTSIDE_TAP_GRACE_MS -> actions.onStart()
+            }
+        },
         onStop = actions.onStop,
         onCancel = actions.onCancel,
         onTogglePause = actions.onTogglePause,
@@ -122,6 +132,8 @@ class BubbleOverlay(
         windowSizeJob = scope.launch {
             combine(uiState.map { it.phase.mode }.distinctUntilChanged(), scales, ::Pair)
                 .collectLatest { (mode, _) ->
+                    // Anything but the idle bubble needs the whole window on screen.
+                    if (mode != BubbleMode.IDLE && stashed) setStashed(false)
                     val width = windowWidthPx(mode).coerceAtMost(screenWidth() - 2 * edgeMargin)
                     val height = windowHeightPx(mode)
                     // Grow the window before the content morphs; shrink it only once the
@@ -131,11 +143,13 @@ class BubbleOverlay(
                     val shrinks = width < bubbleParams.width || height < bubbleParams.height
                     bubbleParams.width = maxOf(width, bubbleParams.width)
                     bubbleParams.height = maxOf(height, bubbleParams.height)
+                    if (snapAnimator?.isRunning != true) bubbleParams.x = restX()
                     bubbleRoot?.let(::update)
                     if (shrinks) {
                         delay(SHRINK_DELAY_MS)
                         bubbleParams.width = width
                         bubbleParams.height = height
+                        if (snapAnimator?.isRunning != true) bubbleParams.x = restX()
                         bubbleRoot?.let(::update)
                     }
                 }
@@ -145,7 +159,7 @@ class BubbleOverlay(
     fun show() {
         val root = bubbleRoot ?: return
         if (bubbleShown) return
-        bubbleParams.x = dockedX()
+        bubbleParams.x = restX()
         bubbleParams.y = clampY(bubbleParams.y, bubbleParams.height)
         try {
             windowManager.addView(root, bubbleParams)
@@ -169,7 +183,7 @@ class BubbleOverlay(
         dismissProfileMenu()
         val root = bubbleRoot ?: return
         snapAnimator?.cancel()
-        bubbleParams.x = dockedX()
+        bubbleParams.x = restX()
         bubbleParams.y = clampY(bubbleParams.y, bubbleParams.height)
         update(root)
     }
@@ -225,14 +239,47 @@ class BubbleOverlay(
             onRemove()
             return
         }
+        setStashed(releasedPastEdge(bubbleParams.x, root.width, screenWidth()))
         snapToEdge(root)
     }
+
+    private fun unstash() {
+        val root = bubbleRoot ?: return
+        setStashed(false)
+        root.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        snapAnimator?.cancel()
+        snapAnimator = ValueAnimator.ofInt(bubbleParams.x, dockedX()).apply {
+            duration = SNAP_DURATION_MS
+            interpolator = OvershootInterpolator(1.1f)
+            addUpdateListener {
+                bubbleParams.x = it.animatedValue as Int
+                update(root)
+            }
+            start()
+        }
+    }
+
+    private fun setStashed(value: Boolean) {
+        if (stashed == value) return
+        stashed = value
+        positions.edit { putBoolean(KEY_STASHED, value) }
+    }
+
+    /** restX is the gravity offset the bubble rests at: docked beside the edge, or stashed past it. */
+    private fun restX(): Int = if (stashed) stashedVisiblePx() - bubbleParams.width else dockedX()
+
+    private fun stashedVisiblePx(): Int = (STASH_VISIBLE_DP * scales.value.bubble * density).roundToInt()
 
     private fun snapToEdge(root: View) {
         val width = screenWidth()
         val center = bubbleParams.x + root.width / 2
         val toEnd = center > width / 2
-        val target = if (toEnd) width - root.width - edgeMargin - endInset() else edgeMargin + startInset()
+        val target = when {
+            stashed && toEnd -> width - stashedVisiblePx()
+            stashed -> stashedVisiblePx() - root.width
+            toEnd -> width - root.width - edgeMargin - endInset()
+            else -> edgeMargin + startInset()
+        }
         snapAnimator = ValueAnimator.ofInt(bubbleParams.x, target).apply {
             duration = SNAP_DURATION_MS
             interpolator = OvershootInterpolator(1.1f)
@@ -245,7 +292,7 @@ class BubbleOverlay(
                     if (toEnd) {
                         side = Side.END
                         bubbleParams.gravity = Gravity.TOP or Gravity.END
-                        bubbleParams.x = dockedX()
+                        bubbleParams.x = restX()
                         update(root)
                     }
                     positions.edit {
@@ -292,7 +339,7 @@ class BubbleOverlay(
     @SuppressLint("ClickableViewAccessibility")
     private fun showProfileMenu() {
         val root = bubbleRoot ?: return
-        if (menuView != null || profiles.value.size < 2) return
+        if (stashed || menuView != null || profiles.value.size < 2) return
         root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         val view = composeView {
             val list by profiles.collectAsStateWithLifecycle()
@@ -433,6 +480,10 @@ class BubbleOverlay(
         const val POSITION_PREFS = "bubble_position"
         const val KEY_START_SIDE = "start_side"
         const val KEY_Y = "y"
+        const val KEY_STASHED = "stashed"
+
+        // The window's shadow padding plus enough of the bubble to see and grab.
+        const val STASH_VISIBLE_DP = 28
         const val SNAP_DURATION_MS = 280L
         const val MENU_TIMEOUT_MS = 6000L
         const val OUTSIDE_TAP_GRACE_MS = 400L
@@ -441,3 +492,14 @@ class BubbleOverlay(
         const val TARGET_SIZE_DP = 96
     }
 }
+
+/**
+ * releasedPastEdge says whether a bubble let go at [x] (from the left edge of a screen
+ * [screenWidth] wide) was pushed far enough past either side to be stashed there.
+ */
+internal fun releasedPastEdge(x: Int, width: Int, screenWidth: Int): Boolean {
+    val overhang = (width * STASH_OVERHANG).toInt()
+    return x < -overhang || x + width > screenWidth + overhang
+}
+
+private const val STASH_OVERHANG = 0.3f
