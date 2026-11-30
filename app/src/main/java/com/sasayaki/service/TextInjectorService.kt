@@ -51,9 +51,24 @@ internal fun isSensitiveInputType(inputType: Int): Boolean {
 
 private val BANKING_KEYWORDS = listOf("bank", "pay", "wallet", "venmo", "zelle")
 
-// Banks, brokers and password managers whose package names carry none of the keywords above.
-private val SENSITIVE_PACKAGE_PREFIXES = listOf(
+// Banks, brokers, password managers and authenticators whose package names carry none of the
+// keywords above. Exact ids, or a namespace ending in a dot, so unrelated apps are not caught.
+private val SENSITIVE_PACKAGES = setOf(
     "com.td",
+    "com.tdbank",
+    "atws.app",
+    "com.twofasapp",
+    "com.authy.authy",
+    "com.azure.authenticator",
+    "com.google.android.apps.authenticator2",
+    "com.x8bit.bitwarden",
+    "com.agilebits.onepassword",
+    "ru.sberbankmobile",
+    "com.idamob.tinkoff.android"
+)
+
+private val SENSITIVE_NAMESPACES = listOf(
+    "com.td.",
     "com.rbc.",
     "com.cibc.",
     "com.bmo.",
@@ -62,26 +77,23 @@ private val SENSITIVE_PACKAGE_PREFIXES = listOf(
     "ca.bnc.",
     "ca.tangerine.",
     "com.desjardins.",
-    "com.wealthsimple",
+    "com.wealthsimple.",
     "com.questrade.",
-    "com.interactivebrokers",
-    "ru.sberbankmobile",
-    "com.idamob.tinkoff",
+    "com.ibkr.",
     "ru.tinkoff.",
     "ru.alfabank.",
     "ru.vtb24.",
-    "com.x8bit.bitwarden",
     "com.onepassword.",
-    "com.agilebits.onepassword",
     "com.lastpass.",
-    "keepass",
-    "authenticator"
+    "com.kunzisoft.keepass.",
+    "keepass2android."
 )
 
 internal fun isBankingPackage(packageName: CharSequence?): Boolean {
     val normalized = packageName?.toString()?.lowercase() ?: return false
     return BANKING_KEYWORDS.any { normalized.contains(it) } ||
-        SENSITIVE_PACKAGE_PREFIXES.any { normalized.startsWith(it) || (!it.contains('.') && normalized.contains(it)) }
+        normalized in SENSITIVE_PACKAGES ||
+        SENSITIVE_NAMESPACES.any { normalized.startsWith(it) }
 }
 
 sealed class InjectionResult {
@@ -215,6 +227,14 @@ class TextInjectorService : AccessibilityService() {
     }
 
     fun injectText(text: String): InjectionResult {
+        // The editor the keyboard is attached to is checked first: a sensitive field that the
+        // accessibility tree does not expose would otherwise fall through to the clipboard.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val editorInfo = inputMethod?.takeIf { it.currentInputStarted }?.currentInputEditorInfo
+            if (editorInfo != null && (isSensitiveInputType(editorInfo.inputType) || isBankingPackage(editorInfo.packageName))) {
+                return InjectionResult.BlockedSensitive
+            }
+        }
         val node = findCurrentFocusedEditable() ?: return InjectionResult.NoFocusedNode
         try {
             if (isSensitiveField(node)) {

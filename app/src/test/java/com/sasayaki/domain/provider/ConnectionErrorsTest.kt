@@ -45,7 +45,7 @@ class ConnectionErrorsTest {
     @Test
     fun `invalid addresses say what is wrong with them`() {
         assertEquals(
-            "Use an https:// address. Plain http:// only works for servers on your local network.",
+            "Use an https:// address. This build does not connect over plain http://.",
             describe(InvalidServerAddressException(ServerAddressProblem.CLEARTEXT_OUTSIDE_LOCAL_NETWORK))
         )
         assertEquals("That address is not valid.", describe(IllegalArgumentException("unexpected port")))
