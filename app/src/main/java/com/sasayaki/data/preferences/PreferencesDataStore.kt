@@ -88,7 +88,7 @@ class PreferencesDataStore @Inject constructor(
                 activeLanguage = resolveActiveLanguage(prefs),
                 historyEnabled = prefs[Keys.HISTORY_ENABLED] ?: true,
                 keepStatsWithoutHistory = prefs[Keys.KEEP_STATS_WITHOUT_HISTORY] ?: false,
-                historyRetentionLimit = (prefs[Keys.HISTORY_RETENTION_LIMIT] ?: 500).coerceIn(1, 5000),
+                historyRetentionLimit = (prefs[Keys.HISTORY_RETENTION_LIMIT] ?: 50).coerceIn(1, 5000),
                 startOnBoot = prefs[Keys.START_ON_BOOT] ?: true,
                 themeMode = ThemeMode.entries.firstOrNull { it.name == prefs[Keys.THEME_MODE] } ?: ThemeMode.SYSTEM,
                 wallpaperColors = prefs[Keys.WALLPAPER_COLORS] ?: false,

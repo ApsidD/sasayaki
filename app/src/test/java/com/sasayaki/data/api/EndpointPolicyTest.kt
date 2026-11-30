@@ -24,7 +24,7 @@ class EndpointPolicyTest {
     }
 
     @Test
-    fun `plain http is accepted for servers on the local network`() {
+    fun `plain http is rejected for servers on the local network too`() {
         listOf(
             "http://192.168.1.20:8000",
             "http://10.0.0.5",
@@ -44,7 +44,12 @@ class EndpointPolicyTest {
             "http://WHISPER.LOCAL.",
             "http://Speaches"
         ).forEach { url ->
-            assertTrue(url, EndpointPolicy.normalizeBaseUrl(url).startsWith("http://"))
+            val problem = runCatching { EndpointPolicy.normalizeBaseUrl(url) }.exceptionOrNull()
+            assertEquals(
+                url,
+                ServerAddressProblem.CLEARTEXT_OUTSIDE_LOCAL_NETWORK,
+                (problem as? InvalidServerAddressException)?.problem
+            )
         }
     }
 

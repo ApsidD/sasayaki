@@ -112,4 +112,18 @@ class TextInjectionTest {
             assertFalse("inputType $inputType must be accepted", isSensitiveInputType(inputType))
         }
     }
+
+    @Test
+    fun `banks, brokers and authenticators without a keyword in the id are sensitive`() {
+        listOf(
+            "com.td", "com.tdbank", "com.td.wealth", "com.rbc.mobile.android", "atws.app", "com.ibkr.gt.app",
+            "com.twofasapp", "com.x8bit.bitwarden", "ru.sberbankmobile", "com.wealthsimple.trade"
+        ).forEach { assertTrue(it, isBankingPackage(it)) }
+    }
+
+    @Test
+    fun `lookalike package ids are not caught`() {
+        listOf("com.tdx.collectingRod", "com.tdameritrade.news", "com.whatsapp", "org.telegram.messenger", "com.rbcx.app")
+            .forEach { assertFalse(it, isBankingPackage(it)) }
+    }
 }

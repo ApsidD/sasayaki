@@ -487,7 +487,7 @@
     <string name="provider_delete_text">Profiles that use it switch to another provider. The API key is erased from this device.</string>
     <string name="provider_server_address">Server address</string>
     <string name="provider_unencrypted">Not encrypted. Use it only on a network you trust.</string>
-    <string name="provider_server_address_hint">https://, or http:// for a server on your local network.</string>
+    <string name="provider_server_address_hint">An https:// address. This build does not connect over plain http://.</string>
     <string name="provider_api_key">API key</string>
     <string name="provider_api_key_hint">Leave empty if your server doesn\'t use one.</string>
     <string name="provider_hide_key">Hide key</string>
@@ -602,7 +602,7 @@
     <!-- Errors -->
     <string name="error_address_empty">Enter the server address.</string>
     <string name="error_address_invalid">That address is not valid.</string>
-    <string name="error_address_cleartext">Use an https:// address. Plain http:// only works for servers on your local network.</string>
+    <string name="error_address_cleartext">Use an https:// address. This build does not connect over plain http://.</string>
     <string name="error_cleartext_outside_local_network">This http address leads outside your local network. Use https:// instead.</string>
     <string name="error_unknown_host">Can\'t find that server. Check the address.</string>
     <string name="error_timeout">The server took too long to answer.</string>
