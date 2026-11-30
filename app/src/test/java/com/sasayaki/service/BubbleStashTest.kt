@@ -29,4 +29,12 @@ class BubbleStashTest {
         assertTrue(releasedPastEdge(stashedLeft + 30, width, screen))
         assertFalse(releasedPastEdge(stashedLeft + 90, width, screen))
     }
+
+    @Test
+    fun `the threshold is thirty percent of the width on both sides`() {
+        assertFalse(releasedPastEdge(-60, width, screen))
+        assertTrue(releasedPastEdge(-61, width, screen))
+        assertFalse(releasedPastEdge(screen - width + 60, width, screen))
+        assertTrue(releasedPastEdge(screen - width + 61, width, screen))
+    }
 }
