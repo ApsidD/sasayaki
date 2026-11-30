@@ -20,7 +20,7 @@ import org.junit.Test
 class SettingsBackupCodecTest {
     private val providers = listOf(
         Provider(7, "Home server", "https://asr.home.lan/v1", apiKey = "sk-home-secret", speechModel = "whisper-large"),
-        Provider(9, "llama-swap", "http://192.168.1.20:8080", apiKey = "", cleanupModel = "gpt-oss-120b")
+        Provider(9, "llama-swap", "https://192.168.1.20:8080", apiKey = "", cleanupModel = "gpt-oss-120b")
     )
     private val rules =
         listOf(

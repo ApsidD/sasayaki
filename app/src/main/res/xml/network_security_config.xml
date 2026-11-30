@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Self-hosted servers often use a certificate from a private authority the person installed,
-    so user certificates are trusted alongside the system ones. Cleartext is permitted here
-    because this file cannot express address ranges; EndpointPolicy limits plain http to
-    local network addresses.
+    Hardened fork: https only, and only system certificate authorities. The server sits behind
+    a public certificate on the tailnet, so neither plain http nor user-installed authorities
+    are needed; both would let something on the path read the audio and the API key.
 -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="true">
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
-            <certificates src="user" />
         </trust-anchors>
     </base-config>
 </network-security-config>

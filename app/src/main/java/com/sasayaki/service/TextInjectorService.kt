@@ -51,9 +51,37 @@ internal fun isSensitiveInputType(inputType: Int): Boolean {
 
 private val BANKING_KEYWORDS = listOf("bank", "pay", "wallet", "venmo", "zelle")
 
+// Banks, brokers and password managers whose package names carry none of the keywords above.
+private val SENSITIVE_PACKAGE_PREFIXES = listOf(
+    "com.td",
+    "com.rbc.",
+    "com.cibc.",
+    "com.bmo.",
+    "com.bns.",
+    "com.scotiabank.",
+    "ca.bnc.",
+    "ca.tangerine.",
+    "com.desjardins.",
+    "com.wealthsimple",
+    "com.questrade.",
+    "com.interactivebrokers",
+    "ru.sberbankmobile",
+    "com.idamob.tinkoff",
+    "ru.tinkoff.",
+    "ru.alfabank.",
+    "ru.vtb24.",
+    "com.x8bit.bitwarden",
+    "com.onepassword.",
+    "com.agilebits.onepassword",
+    "com.lastpass.",
+    "keepass",
+    "authenticator"
+)
+
 internal fun isBankingPackage(packageName: CharSequence?): Boolean {
     val normalized = packageName?.toString()?.lowercase() ?: return false
-    return BANKING_KEYWORDS.any { normalized.contains(it) }
+    return BANKING_KEYWORDS.any { normalized.contains(it) } ||
+        SENSITIVE_PACKAGE_PREFIXES.any { normalized.startsWith(it) || (!it.contains('.') && normalized.contains(it)) }
 }
 
 sealed class InjectionResult {

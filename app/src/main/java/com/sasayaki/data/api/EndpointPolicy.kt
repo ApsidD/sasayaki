@@ -24,7 +24,9 @@ object EndpointPolicy {
         val parsedUrl = normalizedUrl.toHttpUrlOrNull()
             ?: throw InvalidServerAddressException(ServerAddressProblem.INVALID)
 
-        if (!parsedUrl.isHttps && !isLocalNetworkHost(parsedUrl.host)) {
+        // Hardened fork: plain http is refused everywhere, local network included. A tailnet
+        // address reached while the tunnel is down would otherwise carry audio in the clear.
+        if (!parsedUrl.isHttps) {
             throw InvalidServerAddressException(ServerAddressProblem.CLEARTEXT_OUTSIDE_LOCAL_NETWORK)
         }
 

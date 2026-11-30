@@ -1,6 +1,7 @@
 package com.sasayaki.service
 
 import android.content.ClipData
+import android.os.PersistableBundle
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Handler
@@ -79,7 +80,10 @@ class TextInjectionBridge @Inject constructor(
 
     private fun copyToClipboard(text: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("dictation", text))
+        // Marked sensitive so the keyboard's clipboard history and previews do not keep it.
+        val clip = ClipData.newPlainText("dictation", text)
+        clip.description.extras = PersistableBundle().apply { putBoolean(EXTRA_IS_SENSITIVE, true) }
+        clipboard.setPrimaryClip(clip)
         mainHandler.post {
             Toast.makeText(context, R.string.clipboard_fallback_toast, Toast.LENGTH_SHORT).show()
         }
@@ -123,3 +127,6 @@ class TextInjectionBridge @Inject constructor(
             ?.joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
     }
 }
+
+// ClipDescription.EXTRA_IS_SENSITIVE is API 33; the literal works on every release.
+private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
