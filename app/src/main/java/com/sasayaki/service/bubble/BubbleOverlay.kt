@@ -293,7 +293,7 @@ class BubbleOverlay(
         val width = bubbleParams.width
         restSide = if (bubbleParams.x + width / 2 > screenWidth() / 2) Side.END else Side.START
         val idle = uiState.value.phase.mode == BubbleMode.IDLE
-        stashed = idle && releasedPastEdge(bubbleParams.x, width, screenWidth())
+        stashed = idle && releasedPastEdge(bubbleParams.x, width, screenWidth(), navBarInset(Side.START), navBarInset(Side.END))
         positions.edit {
             putBoolean(KEY_START_SIDE, restSide == Side.START)
             putBoolean(KEY_STASHED, stashed)
@@ -345,10 +345,19 @@ class BubbleOverlay(
     }
 
     /** restX is the gravity offset the bubble rests at: docked beside the edge, or stashed past it. */
-    private fun restX(): Int = if (stashed) stashedVisiblePx() + sideInset() - bubbleParams.width else dockedX()
+    private fun restX(): Int = if (stashed) stashedVisiblePx() + navBarInset(restSide) - bubbleParams.width else dockedX()
 
-    /** sideInset is what a side navigation bar or cutout covers at the resting edge. */
-    private fun sideInset(): Int = if (restSide == Side.END) endInset() else startInset()
+    /**
+     * navBarInset is what a navigation bar covers along [edge] (in landscape, with buttons). A
+     * stashed bubble peeks out from behind it; a cutout is not counted, since nothing opaque
+     * runs along that whole side.
+     */
+    private fun navBarInset(edge: Side): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return 0
+        val insets = windowManager.currentWindowMetrics.windowInsets
+            .getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
+        return if (edge == Side.END) insets.right else insets.left
+    }
 
     private fun stashedVisiblePx(): Int = (STASH_VISIBLE_DP * scales.value.bubble * density).roundToInt()
 
@@ -490,7 +499,7 @@ class BubbleOverlay(
     }
 
     /** dockedX is the gravity offset that keeps the bubble clear of a side system bar. */
-    private fun dockedX(): Int = edgeMargin + sideInset()
+    private fun dockedX(): Int = edgeMargin + if (restSide == Side.END) endInset() else startInset()
 
     private fun startInset(): Int = systemBarInsets()?.left ?: 0
 
@@ -544,9 +553,9 @@ class BubbleOverlay(
  * releasedPastEdge says whether a bubble let go at [x] (from the left edge of a screen
  * [screenWidth] wide) was pushed far enough past either side to be stashed there.
  */
-internal fun releasedPastEdge(x: Int, width: Int, screenWidth: Int): Boolean {
+internal fun releasedPastEdge(x: Int, width: Int, screenWidth: Int, startInset: Int = 0, endInset: Int = 0): Boolean {
     val overhang = (width * STASH_OVERHANG).toInt()
-    return x < -overhang || x + width > screenWidth + overhang
+    return x < startInset - overhang || x + width > screenWidth - endInset + overhang
 }
 
 private const val STASH_OVERHANG = 0.3f
