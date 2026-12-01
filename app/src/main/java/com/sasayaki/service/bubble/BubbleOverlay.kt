@@ -134,6 +134,12 @@ class BubbleOverlay(
         bubbleRoot = DraggableOverlayLayout(context, ::onDragStart, ::onDrag, ::onDragEnd).apply {
             lifecycleOwner.attachTo(this)
             addView(compose)
+            // A size that arrives between addView and the first frame is not applied by
+            // update(), which waits for the attach; apply it once attached.
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = update(v)
+                override fun onViewDetachedFromWindow(v: View) = Unit
+            })
             // Keeps the system back swipe from taking a drag that starts on the stashed sliver.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
@@ -175,8 +181,16 @@ class BubbleOverlay(
     private fun applyWindowSize(width: Int, height: Int) {
         bubbleParams.width = width
         bubbleParams.height = height
-        // A drag or a snap owns the position until it ends, and settles then.
-        if (dragging || snapAnimator?.isRunning == true) bubbleRoot?.let(::update) else settle()
+        val snap = snapAnimator
+        when {
+            // A drag owns the position until it ends, and settles then.
+            dragging -> bubbleRoot?.let(::update)
+
+            // A snap was aimed for the old size; cancelling it settles for the new one.
+            snap?.isRunning == true -> snap.cancel()
+
+            else -> settle()
+        }
     }
 
     /** settle puts the window where it rests: at its edge, docked or stashed, for its current size. */
@@ -331,7 +345,10 @@ class BubbleOverlay(
     }
 
     /** restX is the gravity offset the bubble rests at: docked beside the edge, or stashed past it. */
-    private fun restX(): Int = if (stashed) stashedVisiblePx() - bubbleParams.width else dockedX()
+    private fun restX(): Int = if (stashed) stashedVisiblePx() + sideInset() - bubbleParams.width else dockedX()
+
+    /** sideInset is what a side navigation bar or cutout covers at the resting edge. */
+    private fun sideInset(): Int = if (restSide == Side.END) endInset() else startInset()
 
     private fun stashedVisiblePx(): Int = (STASH_VISIBLE_DP * scales.value.bubble * density).roundToInt()
 
@@ -473,7 +490,7 @@ class BubbleOverlay(
     }
 
     /** dockedX is the gravity offset that keeps the bubble clear of a side system bar. */
-    private fun dockedX(): Int = edgeMargin + if (restSide == Side.END) endInset() else startInset()
+    private fun dockedX(): Int = edgeMargin + sideInset()
 
     private fun startInset(): Int = systemBarInsets()?.left ?: 0
 
