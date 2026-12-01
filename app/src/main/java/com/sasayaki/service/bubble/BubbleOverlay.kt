@@ -195,6 +195,7 @@ class BubbleOverlay(
 
     /** settle puts the window where it rests: at its edge, docked or stashed, for its current size. */
     private fun settle() {
+        if (!canStash()) setStashed(false)
         side = restSide
         bubbleParams.gravity = Gravity.TOP or restSide.gravity
         bubbleParams.x = restX()
@@ -293,7 +294,7 @@ class BubbleOverlay(
         val width = bubbleParams.width
         restSide = if (bubbleParams.x + width / 2 > screenWidth() / 2) Side.END else Side.START
         val idle = uiState.value.phase.mode == BubbleMode.IDLE
-        stashed = idle && releasedPastEdge(bubbleParams.x, width, screenWidth(), navBarInset(Side.START), navBarInset(Side.END))
+        stashed = idle && canStash() && releasedPastEdge(bubbleParams.x, width, screenWidth())
         positions.edit {
             putBoolean(KEY_START_SIDE, restSide == Side.START)
             putBoolean(KEY_STASHED, stashed)
@@ -345,19 +346,13 @@ class BubbleOverlay(
     }
 
     /** restX is the gravity offset the bubble rests at: docked beside the edge, or stashed past it. */
-    private fun restX(): Int = if (stashed) stashedVisiblePx() + navBarInset(restSide) - bubbleParams.width else dockedX()
+    private fun restX(): Int = if (stashed) stashedVisiblePx() - bubbleParams.width else dockedX()
 
     /**
-     * navBarInset is what a navigation bar covers along [edge] (in landscape, with buttons). A
-     * stashed bubble peeks out from behind it; a cutout is not counted, since nothing opaque
-     * runs along that whole side.
+     * canStash is false in landscape: a side navigation bar or the cutout would cover the
+     * sliver there, so the bubble only stashes behind the bare edges of a portrait screen.
      */
-    private fun navBarInset(edge: Side): Int {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return 0
-        val insets = windowManager.currentWindowMetrics.windowInsets
-            .getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
-        return if (edge == Side.END) insets.right else insets.left
-    }
+    private fun canStash(): Boolean = screenHeight() > screenWidth()
 
     private fun stashedVisiblePx(): Int = (STASH_VISIBLE_DP * scales.value.bubble * density).roundToInt()
 
@@ -553,9 +548,9 @@ class BubbleOverlay(
  * releasedPastEdge says whether a bubble let go at [x] (from the left edge of a screen
  * [screenWidth] wide) was pushed far enough past either side to be stashed there.
  */
-internal fun releasedPastEdge(x: Int, width: Int, screenWidth: Int, startInset: Int = 0, endInset: Int = 0): Boolean {
+internal fun releasedPastEdge(x: Int, width: Int, screenWidth: Int): Boolean {
     val overhang = (width * STASH_OVERHANG).toInt()
-    return x < startInset - overhang || x + width > screenWidth - endInset + overhang
+    return x < -overhang || x + width > screenWidth + overhang
 }
 
 private const val STASH_OVERHANG = 0.3f

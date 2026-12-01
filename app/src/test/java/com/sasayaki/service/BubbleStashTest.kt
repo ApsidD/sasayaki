@@ -37,17 +37,4 @@ class BubbleStashTest {
         assertFalse(releasedPastEdge(screen - width + 60, width, screen))
         assertTrue(releasedPastEdge(screen - width + 61, width, screen))
     }
-
-    @Test
-    fun `a side navigation bar moves the edge inwards`() {
-        val bar = 144
-        // Resting stashed beside the bar: 84 px showing past it.
-        val stashedRight = screen - bar - 84
-        assertTrue(releasedPastEdge(stashedRight, width, screen, endInset = bar))
-        assertTrue(releasedPastEdge(stashedRight - 30, width, screen, endInset = bar))
-        assertFalse(releasedPastEdge(screen - bar - width, width, screen, endInset = bar))
-        val stashedLeft = bar + 84 - width
-        assertTrue(releasedPastEdge(stashedLeft, width, screen, startInset = bar))
-        assertFalse(releasedPastEdge(bar, width, screen, startInset = bar))
-    }
 }
